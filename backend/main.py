@@ -2,7 +2,7 @@ import json
 import os
 import logging
 import sqlite3 as sql
-import uuid 
+import uuid
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -53,7 +53,9 @@ class RunResponse:
     #this is an ENTIRE csv
     result: str
 
-
+@dataclass
+class database_fill:
+    file_name:str
 
 
 @asynccontextmanager
@@ -70,7 +72,7 @@ async def lifespan(app: FastAPI):
                 cursor.executescript(f.read())
         logger.info("Connected to database")
         #generate and insert runs if database is empty
-        populate_pending_runs()
+        populate_pending_runs(CONFIG_NAME)
     except sql.OperationalError:
         logger.exception("Failed to connect to database")
 
@@ -152,6 +154,40 @@ async def complete_run(run: RunResponse):
     return {"OK":""}
 
 
+@app.get("/get_run/allruns",response_model=list[RunState])
+async def get_all_runs():
+    run_list = []
+
+
+
+    cursor.execute("""
+        SELECT * FROM all_runs;
+        """)
+
+    rows = cursor.fetchall()
+
+    runlist = [RunState(
+        run_id=row[0],
+        config_id=row[1],
+        machine_id=row[2],
+        repetition=row[3],
+        hyperparameter=row[4],
+        value=row[5],
+    ) for row in rows]
+
+    return runlist
+
+@app.post("/database/fill")
+def filldb(config_name:database_fill):
+
+    try:
+        populate_pending_runs(config_name.file_name)
+    except OSError :
+        return HTTPException(500,"file not found")
+
+    except sql.OperationalError:
+        return HTTPException(500,"database error")
+    return {"OK":""}
 
 
 
@@ -218,9 +254,9 @@ def generate_configs(config):
             configurations.append((config_id, parameter, value))
     return configurations
 
-def populate_pending_runs():
+def populate_pending_runs(config):
     #read experiment configs
-    with open(CONFIG_NAME, "r", encoding='utf-8') as config_file:
+    with open(config, "r", encoding='utf-8') as config_file:
         experiment_config=json.load(config_file)
 
     configurations = generate_configs(experiment_config)
@@ -244,4 +280,3 @@ def populate_pending_runs():
     db_connection.commit()
     logger.info(f"Generated {len(configurations)} configurations")
     logger.info(f"Inserted {len(runs)} pending runs")
-
