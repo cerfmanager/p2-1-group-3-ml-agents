@@ -98,3 +98,9 @@ coverage.xml
 
 # yamato-parser temporary output files:
 .yamato/unfolded/
+
+# Server runtime data (communication server + CSV merger)
+server/uploads/
+server/merged/
+server/database/runs.db
+server/serv.log
