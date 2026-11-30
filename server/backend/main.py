@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 DATABASE_NAME = "database/runs.db"
-SCHEMA_NAME = "database/squema.sql"
+SCHEMA_NAME = "database/schema.sql"
 UPLOAD_DIR = "uploads"
 CONFIG_NAME = "experiment_config.json"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
@@ -154,7 +154,7 @@ async def complete_run(run: RunResponse):
     return {"OK":""}
 
 
-@app.get("/get_run/allruns",response_model=list[RunState])
+@app.get("/all_runs/",response_model=list[RunState])
 async def get_all_runs():
     run_list = []
 
