@@ -5,6 +5,8 @@ import javafx.fxml.FXMLLoader;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
 
+import java.nio.file.Paths;
+
 public class Main extends Application {
 
     @Override
@@ -26,6 +28,9 @@ public class Main extends Application {
         stage.setTitle("ML Dashboard");
         stage.setScene(scene);
         stage.show();
+        System.out.println(
+            Paths.get("").toAbsolutePath()
+        );
     }
 
     public static void main(String[] args) {

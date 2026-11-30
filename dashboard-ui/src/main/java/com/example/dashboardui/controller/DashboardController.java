@@ -50,9 +50,6 @@ public class DashboardController {
     private Label overallProgressLabel;
 
     @FXML
-    private Label serverStatusLabel;
-
-    @FXML
     private Label runningRunsLabel;
 
     @FXML
