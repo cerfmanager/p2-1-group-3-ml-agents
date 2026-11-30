@@ -17,6 +17,11 @@ public class Main extends Application {
 
         Scene scene =
             new Scene(loader.load());
+        scene.getStylesheets().add(
+            getClass()
+                .getResource("/dashboard.css")
+                .toExternalForm()
+        );
 
         stage.setTitle("ML Dashboard");
         stage.setScene(scene);
