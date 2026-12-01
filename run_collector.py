@@ -76,6 +76,7 @@ def train(run_id, config, unity_build):
     # Checking if unity build exists
     if unity_build:
         command.extend(["--env", str(unity_build)])
+        command.extend(["--num-envs", "4"])
 
     # Handling cleanup and interrupts (^C) for the trainer and passing the interrupt on (raise)
     with subprocess.Popen(command, cwd = root) as trainer:
@@ -120,7 +121,7 @@ def send_results(client, run_id, csv):
         except httpx.TransportError as error:
             logging.warning("Upload for %s failed. Retrying... (%s)", run_id, error)
 
-        # Waiting for 5 seconds before retrying 
+        # Waiting for 5 seconds before retrying
         time.sleep(poll_interval)
 
 # Main worker loop, requests runs from server, uses generator and trainer, sends back results
@@ -169,6 +170,7 @@ def main():
     parser.add_argument("--machine-id", required = True)
     parser.add_argument("--env", type = Path)
 
+
     args = parser.parse_args()
 
     # Handling incorrect machine id
@@ -180,7 +182,7 @@ def main():
     if unity_build and not unity_build.exists():
         parser.error("Unity build doesn't exist")
 
-    # Handling missing files 
+    # Handling missing files
     for filename in ("yaml_generator.py", "Data_logger.py"):
         if not (root / filename).is_file():
             parser.error(f"Missing files {filename}")
@@ -200,4 +202,3 @@ if __name__ == "__main__":
         main()
     except KeyboardInterrupt:
         logging.info("Interrupted")
-
