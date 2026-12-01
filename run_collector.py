@@ -1,5 +1,5 @@
 #Running this thing:
-#python collect_runs.py --server-url "<the url>" --machine-id "<your machine id>" --env "Path to DungeonEscape"
+#python run_collector.py --server-url "<the url>" --machine-id "<your machine id>" --env "Path to DungeonEscape"
 
 # requires installing httpx
 
@@ -63,7 +63,10 @@ def generate_yaml(run):
     )
 
     # Path where yaml file will be written to by the generator
-    return root/"yamls"/f"DungeonEscape_{parameter}_{value}.yaml"
+    config = root/"yamls"/f"DungeonEscape_{parameter}_{value}.yaml"
+    if not config.is_file():
+        raise FileNotFoundError(f"Generator did not create {config}")
+    return config
 
 # Training on generated run
 def train(run_id, config, unity_build):
@@ -74,8 +77,8 @@ def train(run_id, config, unity_build):
     if unity_build:
         command.extend(["--env", str(unity_build)])
 
-    # Handling cleanup and interupts(^c)  for the trainer and passing the interrupt to the logger (raise)
-    with subprocess.Popen(command, cwd = root,) as trainer:
+    # Handling cleanup and interrupts (^C) for the trainer and passing the interrupt on (raise)
+    with subprocess.Popen(command, cwd = root) as trainer:
         try:
             return_code = trainer.wait()
         except KeyboardInterrupt:
@@ -88,7 +91,7 @@ def train(run_id, config, unity_build):
 
     # Passing any non-zero (error) codes from the logger
     if return_code:
-        raise subprocess.CallProcessError(return_code, command)
+        raise subprocess.CalledProcessError(return_code, command)
 
     # Returning the csv with the collected data
     return root/"results"/run_id/"Dungeon_Escape"/"training-data.csv"
@@ -100,12 +103,12 @@ def send_results(client, run_id, csv):
         payload = {"run_id": run_id, "status": "completed", "result": file.read()}
 
     # Retry loop
-    while true:
+    while True:
         try:
             # POST request with raise_for_status for exceptions
             client.post("/complete_run/", json = payload).raise_for_status()
             return
-        
+
         # Handling exceptions
         except httpx.HTTPStatusError as error:
             status = error.response.status_code
@@ -125,14 +128,14 @@ def collect_runs(server_url, machine_id, unity_build):
     # Creating client
     with httpx.Client(base_url = server_url, timeout = 15) as client:
 
-        # Keep running until interupted(^c)
-        while true:
+        # Keep running until interrupted (^C)
+        while True:
             run_id = None
             try:
                 # Requesting run
                 run = get_run(client, machine_id)
                 if run is not None:
-                    run_id = run[run_id]
+                    run_id = run["run_id"]
 
                     # Handling invalid run id
                     if not re.fullmatch(r"[A-Za-z0-9_-]+", run_id):
@@ -141,7 +144,7 @@ def collect_runs(server_url, machine_id, unity_build):
                     logging.info("Starting run (%s)", run_id)
 
                     # Generate .yaml for the run
-                    config = generate_yaml
+                    config = generate_yaml(run)
 
                     # Training and generating csv file
                     csv = train(run_id, config, unity_build)
@@ -153,25 +156,26 @@ def collect_runs(server_url, machine_id, unity_build):
 
             # Handling chaos
             except (httpx.HTTPError, KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError) as error:
-                logging.error("%s: %s", run_id or "Couldn't request run", error)
+                logging.error("%s: %r", run_id or "Couldn't request run", error)
 
             time.sleep(poll_interval)
 
 
-
 def main():
-    # Requiring server url, machine id and DungeonEscape environment to be parsed
-    parser.add_arguement("--server-url", required = True)
-    parser.add_arguement("--machine-id", required = True)
-    parser.add_arguement("--env", type = Path)
+    parser = argparse.ArgumentParser(description = "Collects runs from a server, generates yaml files, trains and sends back results")
+
+    # Requiring server url and machine id, DungeonEscape environment is optional
+    parser.add_argument("--server-url", required = True)
+    parser.add_argument("--machine-id", required = True)
+    parser.add_argument("--env", type = Path)
 
     args = parser.parse_args()
 
-    # Handling incorrect 
+    # Handling incorrect machine id
     if not re.fullmatch(r"[A-Za-z0-9_-]+", args.machine_id):
         parser.error("incorrect machine_id")
 
-    unity_build = args.env.resolve() if args.env else None
+    unity_build = args.env.expanduser().resolve() if args.env else None
 
     if unity_build and not unity_build.exists():
         parser.error("Unity build doesn't exist")
@@ -182,7 +186,11 @@ def main():
             parser.error(f"Missing files {filename}")
 
     # Showing INFO messages (only text)
-    logging.basicConfig(level = logging.INFO, format = "%(messsage)s")
+    logging.basicConfig(level = logging.INFO, format = "%(message)s")
+
+    # Hide httpx's "HTTP Request: GET ..." line on every poll
+    logging.getLogger("httpx").setLevel(logging.WARNING)
+
     collect_runs(args.server_url, args.machine_id, unity_build)
 
 
