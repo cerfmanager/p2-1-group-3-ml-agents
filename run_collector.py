@@ -18,7 +18,7 @@ import httpx # Install through pip
 root = Path(__file__).resolve().parent
 
 # Wait time between request attempts
-poll_interval = 5
+poll_interval = 15
 
 # Hyperparameter to command-line flags mapping
 generator_flags = {
@@ -96,7 +96,7 @@ def train(run_id, config, unity_build):
         raise subprocess.CalledProcessError(return_code, command)
 
     # Returning the csv with the collected data
-    return root/"results"/run_id/"Dungeon_Escape"/"training-data.csv"
+    return root/"results"/run_id/"Dungeon_Escape"/"training_data.csv"
 
 # Sending result csv to server
 def send_results(client, run_id, csv):

@@ -114,7 +114,7 @@ async def get_run(machine_id: str):
 
     cursor.execute("""
                    UPDATE running_runs
-                   SET machine_id = ?
+                   SET started_at = ?
                    WHERE run_id = ?
                    """, (datetime.now(timezone.utc).isoformat(), run_state.run_id))
     db_connection.commit()
@@ -130,7 +130,7 @@ async def complete_run(run: RunResponse):
 
     cursor.execute("""
     SELECT started_at from running_runs WHERE run_id = ?
-    """, (run.run_id))
+    """, (run.run_id,))
     row = cursor.fetchone()
     if row is None:
         raise HTTPException(404, f"Run {run.run_id} is not running")
