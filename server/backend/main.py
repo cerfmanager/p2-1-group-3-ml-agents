@@ -7,12 +7,14 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from csv_merger import rebuild_csv
 
 
 DATABASE_NAME = "database/runs.db"
 SCHEMA_NAME = "database/schema.sql"
 UPLOAD_DIR = "uploads"
 CONFIG_NAME = "experiment_config.json"
+MERGED_FILE = "merged/merged.csv"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 logger = logging.getLogger(__name__)
@@ -148,6 +150,10 @@ async def complete_run(run: RunResponse):
                    WHERE run_id = ?
                    """, ( start_time,time, run.run_id))
     db_connection.commit()
+    try:
+        rebuild_csv(db_connection, UPLOAD_DIR, MERGED_FILE)
+    except Exception:
+        logger.exception("Rebuilding CSV failed")
 
     logger.info(f"{run.run_id} completed !")
 
