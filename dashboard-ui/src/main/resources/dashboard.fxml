@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TableColumn?>
+<?import javafx.scene.control.TableView?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.VBox?>
+
+<BorderPane style="-fx-background-color: #EEF4FF;" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.dashboardui.controller.DashboardController">
+
+    <center>
+
+        <VBox spacing="20" style="-fx-background-color: #EEF4FF;">
+
+            <padding>
+                <Insets bottom="25" left="25" right="25" top="25" />
+            </padding>
+
+            <!-- HEADER -->
+
+            <Label style="-fx-font-size:30;                           -fx-font-weight:bold;                           -fx-text-fill:#4338CA;" text="Training Dashboard" />
+
+            <HBox spacing="20">
+
+                <Label fx:id="lastRefreshLabel" style="-fx-text-fill:#6366F1;" text="Last Refresh: --:--:--" />
+
+                <Button fx:id="refreshButton" onAction="#refreshData" style="-fx-background-color:#6366F1;                                -fx-text-fill:white;                                -fx-font-weight:bold;                                -fx-background-radius:10;" text="Refresh" />
+
+            </HBox>
+
+            <!-- TOP ROW -->
+
+            <HBox prefHeight="287.0" prefWidth="798.0" spacing="20">
+
+                <!-- EXPERIMENT OVERVIEW -->
+
+                <VBox prefHeight="287.0" prefWidth="283.0" spacing="10" style="-fx-background-color: #DCE8FF; -fx-background-radius: 18; -fx-padding: 20;">
+
+                    <Label style="-fx-font-size:18;                                   -fx-font-weight:bold;                                   -fx-text-fill:#312E81;" text="Experiment Overview" />
+
+                    <Label text="Current Parameter:" />
+                    <Label fx:id="currentParameterLabel" text="Beta" />
+
+                    <Label text="Parameter Values:" />
+                    <Label fx:id="parameterValuesLabel" text="0.0001 - 0.01" />
+
+                    <Label text="Values Tested:" />
+                    <Label fx:id="testedValuesLabel" text="0 / 11" />
+
+                    <Label text="Overall Progress:" />
+                    <Label fx:id="overallProgressLabel" text="0 / 87 runs" />
+
+                </VBox>
+
+                <!-- RUN STATISTICS -->
+
+                <VBox prefWidth="260" spacing="10" style="-fx-background-color: #DCE8FF; -fx-background-radius: 18; -fx-padding: 20;">
+
+                    <Label style="-fx-font-size:18;                                   -fx-font-weight:bold;                                   -fx-text-fill:#312E81;" text="Run Statistics" />
+
+                    <HBox spacing="10">
+
+                        <VBox alignment="CENTER" prefWidth="100" style="-fx-background-color:#C7D2FE;                                      -fx-background-radius:12;                                      -fx-padding:10;">
+
+                            <Label text="Pending" />
+                            <Label fx:id="pendingRunsLabel" style="-fx-font-size:22;                                           -fx-font-weight:bold;" text="0" />
+
+                        </VBox>
+
+                        <VBox alignment="CENTER" prefWidth="100" style="-fx-background-color:#C7D2FE;                                      -fx-background-radius:12;                                      -fx-padding:10;">
+
+                            <Label text="Running" />
+                            <Label fx:id="runningRunsLabel" style="-fx-font-size:22;                                           -fx-font-weight:bold;" text="0" />
+
+                        </VBox>
+
+                    </HBox>
+
+                    <HBox spacing="10">
+
+                        <VBox alignment="CENTER" prefWidth="100" style="-fx-background-color:#C7D2FE;                                      -fx-background-radius:12;                                      -fx-padding:10;">
+
+                            <Label text="Completed" />
+                            <Label fx:id="completedRunsLabel" style="-fx-font-size:22;                                           -fx-font-weight:bold;" text="0" />
+
+                        </VBox>
+
+                        <VBox alignment="CENTER" prefWidth="100" style="-fx-background-color:#C7D2FE;                                      -fx-background-radius:12;                                      -fx-padding:10;">
+
+                            <Label text="Failed" />
+                            <Label fx:id="failedRunsLabel" style="-fx-font-size:22;                                           -fx-font-weight:bold;" text="0" />
+
+                        </VBox>
+
+                    </HBox>
+
+                </VBox>
+
+                <!-- PARAMETER PROGRESS -->
+
+                <VBox prefHeight="287.0" prefWidth="242.0" spacing="12" style="-fx-background-color: #DCE8FF; -fx-background-radius: 18; -fx-padding: 20;">
+
+                    <Label style="-fx-font-size:18;                                   -fx-font-weight:bold;                                   -fx-text-fill:#312E81;" text="Parameter Progress" />
+
+                    <HBox spacing="20">
+                        <Label text="Beta" />
+                        <Label fx:id="betaStatusLabel" text="0 / 11 tested" />
+                    </HBox>
+
+                    <HBox spacing="20">
+                        <Label text="Epsilon" />
+                        <Label fx:id="epsilonStatusLabel" text="0 / 5 tested" />
+                    </HBox>
+
+                    <HBox spacing="20">
+                        <Label text="Lambda" />
+                        <Label fx:id="lambdaStatusLabel" text="0 / 6 tested" />
+                    </HBox>
+
+                    <HBox spacing="20">
+                        <Label text="Gamma" />
+                        <Label fx:id="gammaStatusLabel" text="0 / 7 tested" />
+                    </HBox>
+
+                </VBox>
+
+            </HBox>
+
+            <!-- TRAINING RUNS -->
+
+            <VBox spacing="10" style="-fx-background-color: #DCE8FF; -fx-background-radius: 18; -fx-padding: 20;">
+
+                <Label style="-fx-font-size:20;                               -fx-font-weight:bold;                               -fx-text-fill:#312E81;" text="Training Runs" />
+
+                <TableView fx:id="runsTable" prefHeight="200" style="-fx-background-color:#EDE9FE;                                   -fx-control-inner-background:#EEF2FF;                                   -fx-border-color:#A5B4FC;                                   -fx-border-radius:12;                                   -fx-background-radius:12;">
+
+                    <columns>
+
+                        <TableColumn fx:id="runIdColumn" prefWidth="170" text="Run ID" />
+
+                        <TableColumn fx:id="hyperparameterColumn" prefWidth="200" text="Parameter" />
+
+                        <TableColumn fx:id="valueColumn" prefWidth="120" text="Value" />
+
+                        <TableColumn fx:id="repetitionColumn" prefWidth="120" text="Repetition" />
+
+                        <TableColumn fx:id="statusColumn" prefWidth="180" text="Status" />
+
+                    </columns>
+
+                </TableView>
+
+            </VBox>
+
+        </VBox>
+
+    </center>
+
+</BorderPane>
