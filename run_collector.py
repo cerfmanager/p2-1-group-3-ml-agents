@@ -96,7 +96,7 @@ def train(run_id, config, unity_build):
         raise subprocess.CalledProcessError(return_code, command)
 
     # Returning the csv with the collected data
-    return root/"results"/run_id/"Dungeon_Escape"/"training_data.csv"
+    return root/"results"/run_id/"DungeonEscape"/"training_data.csv"
 
 # Sending result csv to server
 def send_results(client, run_id, csv):
