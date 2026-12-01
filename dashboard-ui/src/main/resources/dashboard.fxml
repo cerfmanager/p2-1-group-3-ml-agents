@@ -9,7 +9,7 @@
 <?import javafx.scene.layout.HBox?>
 <?import javafx.scene.layout.VBox?>
 
-<BorderPane style="-fx-background-color: #EEF4FF;" xmlns:fx="http://javafx.com/fxml/1" xmlns="http://javafx.com/javafx/23.0.1" fx:controller="com.example.dashboardui.controller.DashboardController">
+<BorderPane style="-fx-background-color: #EEF4FF;" xmlns="http://javafx.com/javafx/23.0.1" xmlns:fx="http://javafx.com/fxml/1" fx:controller="com.example.dashboardui.controller.DashboardController">
 
     <center>
 
@@ -45,7 +45,7 @@
                     <Label fx:id="currentParameterLabel" text="Beta" />
 
                     <Label text="Parameter Values:" />
-                    <Label fx:id="parameterValuesLabel" text="0.0001 ... 0.01" />
+                    <Label fx:id="parameterValuesLabel" text="0.0001 - 0.01" />
 
                     <Label text="Values Tested:" />
                     <Label fx:id="testedValuesLabel" text="0 / 11" />

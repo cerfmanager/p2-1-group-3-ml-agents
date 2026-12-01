@@ -1,8 +1,13 @@
 package com.example.dashboardui.service;
 
 import com.example.dashboardui.model.Run;
-import com.example.dashboardui.model.Summary;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.Arrays;
 import java.util.List;
 
 public class ApiClient {
@@ -10,55 +15,43 @@ public class ApiClient {
     private static final String BASE_URL =
         "https://team3project21.fse-cslab.nl";
 
-    public boolean isServerReachable() {
-        return true;
-    }
+    private final HttpClient client =
+        HttpClient.newHttpClient();
+
+    private final ObjectMapper mapper =
+        new ObjectMapper();
 
     public List<Run> getRuns() {
 
-        return List.of(
-            new Run(
-                "run-001",
-                "cfg-01",
-                "learning_rate",
-                0.001,
-                1,
-                "config1.yaml",
-                "RUNNING",
-                "machine-01"
-            ),
+        try {
 
-            new Run(
-                "run-002",
-                "cfg-02",
-                "batch_size",
-                64.0,
-                2,
-                "config2.yaml",
-                "PENDING",
-                null
-            ),
+            HttpRequest request =
+                HttpRequest.newBuilder()
+                    .uri(URI.create(BASE_URL + "/all_runs/"))
+                    .GET()
+                    .build();
 
-            new Run(
-                "run-003",
-                "cfg-03",
-                "gamma",
-                0.99,
-                1,
-                "config3.yaml",
-                "COMPLETED",
-                "machine-02"
-            )
-        );
-    }
+            HttpResponse<String> response =
+                client.send(
+                    request,
+                    HttpResponse.BodyHandlers.ofString()
+                );
 
-    public Summary getSummary() {
+            Run[] runs =
+                mapper.readValue(
+                    response.body(),
+                    Run[].class
+                );
 
-        return new Summary(
-            15,
-            3,
-            42,
-            1
-        );
+            return Arrays.asList(runs);
+
+        } catch (Exception e) {
+
+            System.out.println(
+                "Could not connect to server."
+            );
+
+            return List.of();
+        }
     }
 }
