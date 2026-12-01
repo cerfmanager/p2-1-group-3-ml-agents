@@ -18,7 +18,7 @@ except ValueError:
     print("Value must be a number")
     sys.exit(-1)
 
-valid_hyperparameters = ["--beta", "--epsilon", "--lambda", "--strength", "--gamma"]
+valid_hyperparameters = ["--beta", "--epsilon", "--lambda", "--strength", "--gamma", "--baseline"]
 if hyperparameter not in valid_hyperparameters:
     print(f"hyperparameter shoud be in {valid_hyperparameters}")
     sys.exit(-1)
@@ -48,6 +48,8 @@ match hyperparameter:
     case "--gamma":
         gamma = value
         changed_param = "gamma"
+    case _:
+        changed_param = "baseline"
 
 
 mod_file = f"""behaviors:

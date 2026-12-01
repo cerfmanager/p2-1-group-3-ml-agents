@@ -27,6 +27,7 @@ generator_flags = {
     "lambd": "--lambda",
     "strength": "--strength",
     "gamma": "--gamma",
+    "baseline": "--baseline",
 }
 
 # Requesting a run from the server

@@ -149,9 +149,10 @@ public class DungeonEscapeEnvController : MonoBehaviour
     {
         baddieCol.gameObject.SetActive(false);
         m_NumberOfRemainingPlayers--;
+        // Reward must be added BEFORE disabling: OnDisable ends the agent's episode and flushes its reward
+        agent.AddReward(0.3f);
         agent.gameObject.SetActive(false);
         print($"{baddieCol.gameObject.name} ate {agent.transform.name}");
-        agent.AddReward(0.3f);
         //Spawn Tombstone
         Tombstone.transform.SetPositionAndRotation(agent.transform.position, agent.transform.rotation);
         Tombstone.SetActive(true);
