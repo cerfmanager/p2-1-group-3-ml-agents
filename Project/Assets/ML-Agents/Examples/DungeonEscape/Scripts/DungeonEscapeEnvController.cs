@@ -151,7 +151,7 @@ public class DungeonEscapeEnvController : MonoBehaviour
         m_NumberOfRemainingPlayers--;
         agent.gameObject.SetActive(false);
         print($"{baddieCol.gameObject.name} ate {agent.transform.name}");
-
+        agent.AddReward(0.3f);
         //Spawn Tombstone
         Tombstone.transform.SetPositionAndRotation(agent.transform.position, agent.transform.rotation);
         Tombstone.SetActive(true);

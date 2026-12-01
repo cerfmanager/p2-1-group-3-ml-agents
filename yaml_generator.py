@@ -72,7 +72,7 @@ mod_file = f"""behaviors:
         gamma: {gamma}
         strength: {strenght}
     keep_checkpoints: 5
-    max_steps: 20000000
+    max_steps: 2500000
     time_horizon: 64
     summary_freq: 60000
 """
