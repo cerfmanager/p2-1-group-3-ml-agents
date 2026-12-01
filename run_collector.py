@@ -125,6 +125,14 @@ def send_results(client, run_id, csv):
         # Waiting for 5 seconds before retrying
         time.sleep(poll_interval)
 
+
+def release_run(client, run_id):
+    try:
+        client.post(f"/release_run/{run_id}").raise_for_status()
+        logging.info("Released run %s back to pending", run_id)
+    except httpx.HTTPError as error:
+        logging.error("Couldn't release run %s: %r", run_id, error)
+
 # Main worker loop, requests runs from server, uses generator and trainer, sends back results
 def collect_runs(server_url, machine_id, unity_build):
     # Creating client
@@ -133,6 +141,7 @@ def collect_runs(server_url, machine_id, unity_build):
         # Keep running until interrupted (^C)
         while True:
             run_id = None
+            trained = False
             try:
                 # Requesting run
                 run = get_run(client, machine_id)
@@ -150,15 +159,25 @@ def collect_runs(server_url, machine_id, unity_build):
 
                     # Training and generating csv file
                     csv = train(run_id, config, unity_build)
+                    trained = True
 
                     # Send results to server
                     send_results(client, run_id, csv)
                     logging.info("Uploaded run %s", run_id)
                     continue
 
+            # Interrupted (^C) before the run finished: give it back to the server, then keep interrupting
+            except KeyboardInterrupt:
+                if run_id and not trained:
+                    release_run(client, run_id)
+                raise
+
             # Handling chaos
             except (httpx.HTTPError, KeyError, TypeError, ValueError, OSError, subprocess.CalledProcessError) as error:
                 logging.error("%s: %r", run_id or "Couldn't request run", error)
+                # Training/generation failed, so the run would stay "running" forever otherwise
+                if run_id and not trained:
+                    release_run(client, run_id)
 
             time.sleep(poll_interval)
 

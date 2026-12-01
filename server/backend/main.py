@@ -154,6 +154,22 @@ async def complete_run(run: RunResponse):
     return {"OK":""}
 
 
+@app.post("/release_run/{run_id}")
+async def release_run(run_id: str):
+    cursor.execute("SELECT 1 FROM running_runs WHERE run_id = ?", (run_id,))
+    if cursor.fetchone() is None:
+        raise HTTPException(404, f"Run {run_id} is not running")
+
+    await move_to_table_by_run_id(run_id, "running_runs", "pending_runs")
+
+
+    cursor.execute("UPDATE pending_runs SET machine_id = NULL WHERE run_id = ?", (run_id,))
+    db_connection.commit()
+
+    logger.info(f"{run_id} released back to pending")
+    return {"OK": ""}
+
+
 @app.get("/all_runs/",response_model=list[RunState])
 async def get_all_runs():
     run_list = []
@@ -173,6 +189,7 @@ async def get_all_runs():
         repetition=row[3],
         hyperparameter=row[4],
         value=row[5],
+        status=row[6],
     ) for row in rows]
 
     return runlist
@@ -195,7 +212,7 @@ def filldb(config_name:database_fill):
 
 async def get_top_run_set_machine_id(machine_id: str):
     cursor.execute("""
-    SELECT * FROM pending_runs ORDER BY run_id LIMIT 1;
+    SELECT * FROM pending_runs LIMIT 1;
     """)
     row = cursor.fetchone()
     if row is None:
