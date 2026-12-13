@@ -28,6 +28,7 @@ generator_flags = {
     "strength": "--strength",
     "gamma": "--gamma",
     "baseline": "--baseline",
+    "learning_rate": "--learning-rate",
 }
 
 # Requesting a run from the server

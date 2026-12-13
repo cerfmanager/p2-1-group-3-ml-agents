@@ -18,7 +18,7 @@ except ValueError:
     print("Value must be a number")
     sys.exit(-1)
 
-valid_hyperparameters = ["--beta", "--epsilon", "--lambda", "--strength", "--gamma", "--baseline"]
+valid_hyperparameters = ["--beta", "--epsilon", "--lambda", "--strength", "--gamma", "--baseline", "--learning-rate"]
 if hyperparameter not in valid_hyperparameters:
     print(f"hyperparameter shoud be in {valid_hyperparameters}")
     sys.exit(-1)
@@ -48,6 +48,9 @@ match hyperparameter:
     case "--gamma":
         gamma = value
         changed_param = "gamma"
+    case "--learning_rate":
+        learning_rate = value
+        changed_param = "learning_rate"
     case _:
         changed_param = "baseline"
 
@@ -58,7 +61,7 @@ mod_file = f"""behaviors:
     hyperparameters:
       batch_size: 1024
       buffer_size: 10240
-      learning_rate: 0.0003
+      learning_rate: {learning_rate}
       beta: {beta}
       epsilon: {epsilon}
       lambd: {lambd}
