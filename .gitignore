@@ -104,3 +104,5 @@ server/uploads/
 server/merged/
 server/database/runs.db
 server/serv.log
+dashboard-ui/target/
+yamls/

@@ -12,9 +12,9 @@ from csv_merger import rebuild_csv
 
 DATABASE_NAME = "database/runs.db"
 SCHEMA_NAME = "database/schema.sql"
-UPLOAD_DIR = "uploads"
+UPLOAD_DIR = "uploads_2"
 CONFIG_NAME = "experiment_config.json"
-MERGED_FILE = "merged/merged.csv"
+MERGED_FILE = "merged/merged2.csv"
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
 logger = logging.getLogger(__name__)
