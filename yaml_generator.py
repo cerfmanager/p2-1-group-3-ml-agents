@@ -31,6 +31,7 @@ epsilon = 0.2
 lambd = 0.95
 strenght = 1.0
 gamma = 0.99
+learning_rate = 0.0003
 
 match hyperparameter:
     case "--beta":

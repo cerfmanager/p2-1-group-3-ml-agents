@@ -201,15 +201,15 @@ async def get_all_runs():
     return runlist
 
 @app.post("/database/fill")
-def filldb(config_name:database_fill):
+async def filldb(config_name:database_fill):
 
     try:
-        populate_pending_runs(config_name.file_name)
+        fill_table(config_name.file_name)
     except OSError :
-        return HTTPException(500,"file not found")
+        raise HTTPException(500,"file not found")
 
     except sql.OperationalError:
-        return HTTPException(500,"database error")
+        raise HTTPException(500,"database error")
     return {"OK":""}
 
 
@@ -279,16 +279,24 @@ def generate_configs(config):
 
 def populate_pending_runs(config):
     #read experiment configs
-    with open(config, "r", encoding='utf-8') as config_file:
-        experiment_config=json.load(config_file)
 
-    configurations = generate_configs(experiment_config)
-    repetitions = experiment_config["repetitions"]
     cursor.execute("SELECT COUNT(*) FROM all_runs")
     existing_runs = cursor.fetchone()[0]
     if existing_runs>0:
         logger.info("Runs already exist. Skipping populations")
         return
+    fill_table(config)
+
+
+
+
+#TODO this is god awful and ugly but it works for now. I will refactor this later
+def fill_table(config):
+    with open(config, "r", encoding='utf-8') as config_file:
+        experiment_config=json.load(config_file)
+
+    configurations = generate_configs(experiment_config)
+    repetitions = experiment_config["repetitions"]
     runs=[]
     for config_id, hyperparameter, value in configurations:
         for repetition in range(1, repetitions+1):
