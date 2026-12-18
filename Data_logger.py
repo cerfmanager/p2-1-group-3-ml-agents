@@ -7,7 +7,7 @@ from threading import RLock
 
 
 FIELDS = (
-    "epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "simulation_runtime",
+    "epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "learning_rate", "simulation_runtime",
 )
 REWARD_KEYS = ("Environment/Cumulative Reward", "Environment/Group Cumulative Reward")
 
@@ -54,6 +54,7 @@ class CsvRecorder:
                 self.epochs, means[0], means[1], self.hyperparameters.beta,
                 self.hyperparameters.epsilon, self.hyperparameters.lambd,
                 self.reward_settings.strength, self.reward_settings.gamma,
+                self.hyperparameters.learning_rate,
                 round(self.clock() - self.started, 6)
             ))
             self.file.flush()
