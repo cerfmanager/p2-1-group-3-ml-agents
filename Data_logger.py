@@ -7,12 +7,12 @@ from pathlib import Path
 from threading import RLock
 
 
+
+
 FIELDS = (
-<<<<<<< HEAD
-    "epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "simulation_runtime","cpu_usage","memory_usage"
-=======
-    "epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "learning_rate", "simulation_runtime",
->>>>>>> c5fdbba8454c13fb092e6babe510c0b95769c5e7
+
+    "epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma","learning_rate", "simulation_runtime","cpu_usage","memory_usage"
+
 )
 REWARD_KEYS = ("Environment/Cumulative Reward", "Environment/Group Cumulative Reward")
 
@@ -59,12 +59,9 @@ class CsvRecorder:
                 self.epochs, means[0], means[1], self.hyperparameters.beta,
                 self.hyperparameters.epsilon, self.hyperparameters.lambd,
                 self.reward_settings.strength, self.reward_settings.gamma,
-<<<<<<< HEAD
-                round(self.clock() - self.started, 6),psutil.cpu_percent(),psutil.virtual_memory().percent
-=======
+
                 self.hyperparameters.learning_rate,
-                round(self.clock() - self.started, 6)
->>>>>>> c5fdbba8454c13fb092e6babe510c0b95769c5e7
+                round(self.clock() - self.started, 6),psutil.cpu_percent(),psutil.virtual_memory().percent
             ))
             self.file.flush()
             self.totals = [0.0, 0.0]
