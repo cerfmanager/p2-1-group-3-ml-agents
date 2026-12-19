@@ -3,6 +3,9 @@
 
 # requires installing httpx
 
+
+
+
 # Imports
 import argparse
 import logging
@@ -28,7 +31,7 @@ generator_flags = {
     "strength": "--strength",
     "gamma": "--gamma",
     "baseline": "--baseline",
-    "learning_rate": "--learning-rate",
+    "learning_rate": "--learning_rate",
 }
 
 # Requesting a run from the server
