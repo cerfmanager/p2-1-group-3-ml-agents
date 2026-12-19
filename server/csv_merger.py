@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-FIELDS = ("epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma","learning_rate" "simulation_runtime","cpu_usage","memory_usage")
+FIELDS = ("epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma","learning_rate", "simulation_runtime","cpu_usage","memory_usage")
 
 INFO = ("run_id", "config_id", "hyperparameter", "value", "repetition","machine_id", "started_at", "completed_at",)
 
