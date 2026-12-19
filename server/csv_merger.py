@@ -4,7 +4,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
+<<<<<<< HEAD
 FIELDS = ("epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "simulation_runtime","cpu_usage","memory_usage")
+=======
+FIELDS = ("epoch", "mean_reward", "mean_group_rewards", "ppo_beta", "ppo_epsilon", "ppo_lambda", "poca_strength", "poca_gamma", "learning_rate", "simulation_runtime",) 
+>>>>>>> c5fdbba8454c13fb092e6babe510c0b95769c5e7
 INFO = ("run_id", "config_id", "hyperparameter", "value", "repetition","machine_id", "started_at", "completed_at",)
 
 log = logging.getLogger(__name__)
