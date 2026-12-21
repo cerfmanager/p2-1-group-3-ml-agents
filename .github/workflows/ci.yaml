@@ -1,66 +1,31 @@
-name: deploy
+name: ci
 
-# Deploys the code in server/ to /opt/team3/server on the team3 VM.
+# Tests server/ on every push to main and every PR.
 #
-# Live layout on the VM (kept as is, nothing is ever deleted):
-#   /opt/team3/venv/                    uv-made venv (fastapi, uvicorn), no pip inside
-#   /opt/team3/backups/<epoch>/         copies of replaced files + runs.db snapshot, one folder per deploy
-#   /opt/team3/server/                  WorkingDirectory of team3.service
-#     backend/main.py                   uvicorn backend.main:app on 127.0.0.1:8080 (Apache in front)
-#     csv_merger.py                     imported by main.py as `from csv_merger import ...`
-#     experiment_config.json
-#     database/schema.sql               code, deployed
-#     database/runs.db                  DATA, never shipped, snapshot before each deploy
-#     uploads/ uploads_2/ merged/ serv.log   DATA, never touched
-# Code is copied with rsync (no --delete), so files on the server are only added or updated.
 #
-# Planned additions are picked up as soon as their folder exists in the repo:
-#   server/db_manager/        Python package -> /opt/team3/server/db_manager/ (importable from main.py)
-#   server/csv_merger_rs/     Cargo project  -> built here, binary to /opt/team3/server/bin/csv_merger
-#   server/requirements.txt   installed into /opt/team3/venv with uv
-#
-# Repository secrets needed:
-#   DEPLOY_SSH_KEY       private key whose public half is in st-admin's ~/.ssh/authorized_keys
-#   DEPLOY_KNOWN_HOSTS   output of: ssh-keyscan -t ed25519 dacsvm-st-webapp03.fse-cslab.nl
+# Tests are picked up automatically once they exist:
+#   Python: any test_*.py or *_test.py under server/ (e.g. server/tests/, server/db_manager/tests/), run with pytest
+#   Rust:   server/csv_merger_rs/ (Cargo project), run with cargo test
 
 on:
   push:
     branches: [main]
     paths:
       - "server/**"
-      - ".github/workflows/deploy.yaml"
+      - ".github/workflows/ci.yaml"
   pull_request:
     branches: [main]
     paths:
       - "server/**"
-      - ".github/workflows/deploy.yaml"
+      - ".github/workflows/ci.yaml"
   workflow_dispatch:
 
-concurrency:
-  group: deploy-team3
-  cancel-in-progress: false
-
-env:
-  DEPLOY_HOST: dacsvm-st-webapp03.fse-cslab.nl
-  DEPLOY_USER: st-admin
-  APP_DIR: /opt/team3/server
-  VENV: /opt/team3/venv
-  BACKUP_ROOT: /opt/team3/backups
-  SERVICE: team3.service
-  # Code paths shipped to the server, relative to server/. Paths missing from the repo are skipped.
-  # Never add database/runs.db, uploads*, merged, runs or serv.log here.
-  DEPLOY_PATHS: >-
-    backend/main.py
-    backend/__init__.py
-    csv_merger.py
-    experiment_config.json
-    database/schema.sql
-    db_manager
-    requirements.txt
-
 jobs:
-  check:
+  python:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
     steps:
       - uses: actions/checkout@v4
 
@@ -68,139 +33,48 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Python syntax check
+      - name: Install dependencies
         run: |
-          python -m compileall -q server/backend server/csv_merger.py
-          if [ -d server/db_manager ]; then python -m compileall -q server/db_manager; fi
+          pip install --quiet fastapi uvicorn pytest httpx
+          if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; fi
+
+      - name: Syntax check
+        run: python -m compileall -q -x '/(runs|uploads.*|merged)/' .
 
       - name: Import check
-        working-directory: server
+        # Import only; the app opens the database in its lifespan, which does not run here.
+        run: python -c "import backend.main"
+
+      - name: Unit tests
         run: |
-          pip install --quiet fastapi uvicorn
-          if [ -f requirements.txt ]; then pip install --quiet -r requirements.txt; fi
-          # Import only; the app touches the database in its lifespan, which does not run here.
-          python -c "import backend.main"
+          if find . \( -name 'test_*.py' -o -name '*_test.py' \) -not -path './runs/*' | grep -q .; then
+            python -m pytest -v
+          else
+            echo "No Python tests yet, skipping."
+          fi
 
-      - name: Rust build and test
-        if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
-        working-directory: server/csv_merger_rs
-        run: |
-          cargo test --release
-          cargo build --release
-
-      - name: Upload Rust binary
-        if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: csv_merger-bin
-          path: server/csv_merger_rs/target/release/csv_merger
-          if-no-files-found: error
-
-  deploy:
-    needs: check
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+  rust:
+    # Every step is skipped until server/csv_merger_rs/Cargo.toml exists.
     runs-on: ubuntu-latest
-    environment: production
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch Rust binary
+      - uses: Swatinem/rust-cache@v2
         if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
-        uses: actions/download-artifact@v4
         with:
-          name: csv_merger-bin
-          path: server/bin
+          workspaces: server/csv_merger_rs
 
-      - name: Set up SSH
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
-          cat > ~/.ssh/config <<EOF
-          Host target
-            HostName $DEPLOY_HOST
-            User $DEPLOY_USER
-            IdentityFile ~/.ssh/deploy_key
-            IdentitiesOnly yes
-            BatchMode yes
-            StrictHostKeyChecking yes
-            ConnectTimeout 15
-          EOF
-          ssh target 'echo connected to $(hostname)'
+      - name: Format check
+        if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
+        working-directory: server/csv_merger_rs
+        run: cargo fmt --check
 
-      - name: List files to deploy
-        working-directory: server
-        run: |
-          files=""
-          for p in $DEPLOY_PATHS; do
-            if [ -e "$p" ]; then files="$files $p"; else echo "skip (not in repo): $p"; fi
-          done
-          if [ -f bin/csv_merger ]; then chmod 755 bin/csv_merger; files="$files bin/csv_merger"; fi
-          # Only files git tracks (plus the built binary), never local data.
-          find $files -type f ! -path '*/__pycache__/*' ! -name '*.pyc' | sort > "$RUNNER_TEMP/files.txt"
-          echo "STAMP=$(date +%s)" >> "$GITHUB_ENV"
-          echo "Files to deploy:"; cat "$RUNNER_TEMP/files.txt"
+      - name: Unit tests
+        if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
+        working-directory: server/csv_merger_rs
+        run: cargo test
 
-      - name: Back up current files and database
-        run: |
-          FILES=$(cat "$RUNNER_TEMP/files.txt")
-          ssh target "sudo bash -s" <<EOF
-          set -euo pipefail
-          APP_DIR="$APP_DIR"; VENV="$VENV"; BACKUP="$BACKUP_ROOT/$STAMP"
-          mkdir -p "\$BACKUP"
-          # Keep a copy of every file about to be replaced (same layout as the old backups).
-          for f in $FILES; do
-            if [ -f "\$APP_DIR/\$f" ]; then
-              mkdir -p "\$BACKUP/\$(dirname "\$f")"
-              cp -a "\$APP_DIR/\$f" "\$BACKUP/\$f"
-            fi
-          done
-          # Consistent snapshot of the live database (a copy; runs.db itself is not changed).
-          if [ -f "\$APP_DIR/database/runs.db" ]; then
-            "\$VENV/bin/python" -c "import sqlite3,sys; s=sqlite3.connect(sys.argv[1]); d=sqlite3.connect(sys.argv[2]); s.backup(d); d.close(); s.close()" \
-              "\$APP_DIR/database/runs.db" "\$BACKUP/runs.db"
-          fi
-          echo "Backup written to \$BACKUP"; find "\$BACKUP" -type f
-          EOF
-
-      - name: Sync code with rsync
-        working-directory: server
-        run: |
-          # No --delete: rsync only adds or updates the listed files, nothing on the server is removed.
-          rsync -rltpog --chown=team3:team3 --checksum --itemize-changes \
-            --files-from="$RUNNER_TEMP/files.txt" \
-            --rsync-path="sudo rsync" \
-            ./ "target:$APP_DIR/"
-
-      - name: Install dependencies, restart, health check
-        run: |
-          ssh target "sudo bash -s" <<EOF
-          set -euo pipefail
-          APP_DIR="$APP_DIR"; VENV="$VENV"; SERVICE="$SERVICE"; BACKUP="$BACKUP_ROOT/$STAMP"
-
-          # Dependencies, only when the repo ships a requirements.txt.
-          if [ -f "\$APP_DIR/requirements.txt" ]; then
-            sudo -u team3 env UV_CACHE_DIR=/tmp/uv-cache-team3 \
-              uv pip install --python "\$VENV/bin/python" -r "\$APP_DIR/requirements.txt"
-          fi
-
-          systemctl restart "\$SERVICE"
-          for i in \$(seq 1 20); do
-            if curl -fsS http://127.0.0.1:8080/health >/dev/null; then
-              echo "Healthy after \$i tries"; exit 0
-            fi
-            sleep 2
-          done
-
-          # Unhealthy: put the backed-up code back (never the database) and restart.
-          echo "::error::Service unhealthy after deploy, rolling back code from \$BACKUP"
-          journalctl -u "\$SERVICE" -n 50 --no-pager || true
-          (cd "\$BACKUP" && find . -type f ! -name runs.db -exec cp -a {} "\$APP_DIR/{}" \;)
-          systemctl restart "\$SERVICE"
-          exit 1
-          EOF
-
-      - name: Clean up key
-        if: always()
-        run: rm -f ~/.ssh/deploy_key
+      - name: Release build
+        if: hashFiles('server/csv_merger_rs/Cargo.toml') != ''
+        working-directory: server/csv_merger_rs
+        run: cargo build --release
