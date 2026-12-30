@@ -41,7 +41,7 @@ RUN_TRANSITIONS = {
 class RunState:
     run_id: str
     config_id: str
-    machine_id: str
+    machine_id: str|None
     hyperparameter: str|None
     value: float|None
     repetition: int
@@ -108,29 +108,36 @@ def health_check():
 @app.get("/get_run/{machine_id}",response_model=RunState)
 async def get_run(machine_id: str):
 
-    cursor.execute("""
-    SELECT run_id, config_id, repetition, hyperparameter, value
-    FROM runs WHERE status = 'pending' LIMIT 1
-    """)
-    row = cursor.fetchone()
-    if row is None:
-        raise HTTPException(404, "No pending runs")
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        cursor.execute("""
+        SELECT run_id, config_id, repetition, hyperparameter, value
+        FROM runs WHERE status = 'pending' LIMIT 1
+        """)
+        row = cursor.fetchone()
+        if row is None:
+            raise HTTPException(404, "No pending runs")
 
-    run_state = RunState(
-        run_id=row[0],
-        config_id=row[1],
-        machine_id=machine_id,
-        repetition=row[2],
-        hyperparameter=row[3],
-        value=row[4],
-    )
+        run_state = RunState(
+            run_id=row[0],
+            config_id=row[1],
+            machine_id=machine_id,
+            repetition=row[2],
+            hyperparameter=row[3],
+            value=row[4],
+        )
 
-    cursor.execute("""
-                   UPDATE runs
-                   SET status = 'running', machine_id = ?, started_at = ?
-                   WHERE run_id = ?
-                   """, (machine_id, datetime.now(timezone.utc).isoformat(), run_state.run_id))
-    db_connection.commit()
+        cursor.execute("""
+                       UPDATE runs
+                       SET status = 'running', machine_id = ?, started_at = ?
+                       WHERE run_id = ?
+                       """, (machine_id, datetime.now(timezone.utc).isoformat(), run_state.run_id))
+        db_connection.commit()
+
+    except Exception:
+        if db_connection.in_transaction:
+            db_connection.rollback()
+        raise
 
     logger.info(f"{machine_id} got run {run_state.run_id}")
 
