@@ -41,7 +41,7 @@ RUN_TRANSITIONS = {
 class RunState:
     run_id: str
     config_id: str
-    machine_id: str
+    machine_id: str|None
     hyperparameter: str|None
     value: float|None
     repetition: int
@@ -108,18 +108,38 @@ def health_check():
 @app.get("/get_run/{machine_id}",response_model=RunState)
 async def get_run(machine_id: str):
 
-    run_state =  await get_top_run_set_machine_id(machine_id)
+    cursor.execute("BEGIN IMMEDIATE")
+    try:
+        cursor.execute("""
+        SELECT run_id, config_id, repetition, hyperparameter, value
+        FROM runs WHERE status = 'pending' LIMIT 1
+        """)
+        row = cursor.fetchone()
+        if row is None:
+            raise HTTPException(404, "No pending runs")
+
+        run_state = RunState(
+            run_id=row[0],
+            config_id=row[1],
+            machine_id=machine_id,
+            repetition=row[2],
+            hyperparameter=row[3],
+            value=row[4],
+        )
+
+        cursor.execute("""
+                       UPDATE runs
+                       SET status = 'running', machine_id = ?, started_at = ?
+                       WHERE run_id = ?
+                       """, (machine_id, datetime.now(timezone.utc).isoformat(), run_state.run_id))
+        db_connection.commit()
+
+    except Exception:
+        if db_connection.in_transaction:
+            db_connection.rollback()
+        raise
 
     logger.info(f"{machine_id} got run {run_state.run_id}")
-
-    await move_to_table_by_run_id(run_state.run_id,"pending_runs","running_runs")
-
-    cursor.execute("""
-                   UPDATE running_runs
-                   SET started_at = ?
-                   WHERE run_id = ?
-                   """, (datetime.now(timezone.utc).isoformat(), run_state.run_id))
-    db_connection.commit()
 
     return run_state
 
@@ -130,25 +150,17 @@ async def complete_run(run: RunResponse):
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(run.result)
 
-    cursor.execute("""
-    SELECT started_at from running_runs WHERE run_id = ?
-    """, (run.run_id,))
-    row = cursor.fetchone()
-    if row is None:
+    cursor.execute("SELECT 1 FROM runs WHERE run_id = ? AND status = 'running'", (run.run_id,))
+    if cursor.fetchone() is None:
         raise HTTPException(404, f"Run {run.run_id} is not running")
-    start_time = row[0]
 
     time = datetime.now().isoformat()
 
-    await move_to_table_by_run_id(run.run_id,"running_runs","completed_runs")
-
     cursor.execute("""
-                   UPDATE completed_runs
-                   SET
-                       started_at=?,
-                       completed_at=?
+                   UPDATE runs
+                   SET status = 'completed', completed_at = ?
                    WHERE run_id = ?
-                   """, ( start_time,time, run.run_id))
+                   """, (time, run.run_id))
     db_connection.commit()
     try:
         rebuild_csv(db_connection, UPLOAD_DIR, MERGED_FILE)
@@ -162,14 +174,15 @@ async def complete_run(run: RunResponse):
 
 @app.post("/release_run/{run_id}")
 async def release_run(run_id: str):
-    cursor.execute("SELECT 1 FROM running_runs WHERE run_id = ?", (run_id,))
+    cursor.execute("SELECT 1 FROM runs WHERE run_id = ? AND status = 'running'", (run_id,))
     if cursor.fetchone() is None:
         raise HTTPException(404, f"Run {run_id} is not running")
 
-    await move_to_table_by_run_id(run_id, "running_runs", "pending_runs")
-
-
-    cursor.execute("UPDATE pending_runs SET machine_id = NULL WHERE run_id = ?", (run_id,))
+    cursor.execute("""
+                   UPDATE runs
+                   SET status = 'pending', machine_id = NULL, started_at = NULL
+                   WHERE run_id = ?
+                   """, (run_id,))
     db_connection.commit()
 
     logger.info(f"{run_id} released back to pending")
@@ -183,7 +196,8 @@ async def get_all_runs():
 
 
     cursor.execute("""
-        SELECT * FROM all_runs;
+        SELECT run_id, config_id, machine_id, repetition, hyperparameter, value, status
+        FROM runs;
         """)
 
     rows = cursor.fetchall()
@@ -216,51 +230,6 @@ async def filldb(config_name:database_fill):
 
 
 
-async def get_top_run_set_machine_id(machine_id: str):
-    cursor.execute("""
-    SELECT * FROM pending_runs LIMIT 1;
-    """)
-    row = cursor.fetchone()
-    if row is None:
-        raise HTTPException(404, "No pending runs")
-    run = RunState(
-        run_id=row[0],
-        config_id=row[1],
-        machine_id=machine_id,
-        repetition=row[3],
-        hyperparameter=row[4],
-        value=row[5],
-    )
-
-    time = datetime.now()
-
-    ## update the field
-    cursor.execute("""
-    UPDATE pending_runs SET machine_id=? WHERE run_id=?
-    """, (machine_id, run.run_id))
-    db_connection.commit()
-
-    return run
-
-
-async def move_to_table_by_run_id(run_id,from_table,to_table):
-    #get the row how it currently is
-    cursor.execute(f"""
-    SELECT * FROM {from_table} WHERE run_id=?;
-    """,(run_id,))
-    row = cursor.fetchone()
-
-    #add it to the other table
-    cursor.execute(f"""
-    INSERT INTO {to_table} (run_id, config_id, machine_id,repetition,hyperparameter,value) VALUES (?,?,?,?,?,?);
-    """,(row[0],row[1],row[2],row[3],row[4],row[5]))
-
-    #remove it from the first table
-    cursor.execute(f"""
-    DELETE FROM {from_table} WHERE run_id=?;
-    """,(run_id,))
-    db_connection.commit()
-
 def generate_configs(config):
     baseline = config["baseline"]
     hyperparameters = config["hyperparameters"]
@@ -280,7 +249,7 @@ def generate_configs(config):
 def populate_pending_runs(config):
     #read experiment configs
 
-    cursor.execute("SELECT COUNT(*) FROM all_runs")
+    cursor.execute("SELECT COUNT(*) FROM runs")
     existing_runs = cursor.fetchone()[0]
     if existing_runs>0:
         logger.info("Runs already exist. Skipping populations")
@@ -301,13 +270,14 @@ def fill_table(config):
     for config_id, hyperparameter, value in configurations:
         for repetition in range(1, repetitions+1):
             run_id = str(uuid.uuid4())
-            runs.append((run_id, config_id, None, repetition, hyperparameter, value))
+            runs.append((run_id, config_id, hyperparameter, value, repetition))
 
     #insert into table
-    cursor.executemany("""
-        INSERT INTO pending_runs (
-            run_id, config_id, machine_id, repetition, hyperparameter, value
-        ) VALUES (?, ?, ?, ?, ?, ?)""", runs)
-    db_connection.commit()
+    #all or nothing: rolls back if a run already exists
+    with db_connection:
+        cursor.executemany("""
+            INSERT INTO runs (
+                run_id, config_id, hyperparameter, value, repetition
+            ) VALUES (?, ?, ?, ?, ?)""", runs)
     logger.info(f"Generated {len(configurations)} configurations")
     logger.info(f"Inserted {len(runs)} pending runs")

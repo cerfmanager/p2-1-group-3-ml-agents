@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 def rebuild_csv(connection, uploads, output):
     uploads = Path(uploads)
     output = Path(output)
-    runs = connection.execute("SELECT run_id, config_id, hyperparameter, value, repetition, machine_id, started_at, completed_at FROM completed_runs ORDER BY config_id, repetition, run_id").fetchall()
+    runs = connection.execute("SELECT run_id, config_id, hyperparameter, value, repetition, machine_id, started_at, completed_at FROM runs WHERE status = 'completed' ORDER BY config_id, repetition, run_id").fetchall()
     output.parent.mkdir(parents=True, exist_ok=True)
     with output.open("w", encoding="utf-8", newline="") as out:
         writer = csv.writer(out)
